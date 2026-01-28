@@ -1,0 +1,39 @@
+steps:
+  # Step 1. Build Docker image from frontend directory
+  - name: "gcr.io/cloud-builders/docker"
+    args:
+      - build
+      - "-t"
+      - "us-central1-docker.pkg.dev/rice-comp-539-spring-2022/stonks-repo-frontend/stonks-frontend:latest"
+      - "."
+    dir: "stonks-frontend"
+
+  # Step 2. Push image to Artifact Registry
+  - name: "gcr.io/cloud-builders/docker"
+    args:
+      - push
+      - "us-central1-docker.pkg.dev/rice-comp-539-spring-2022/stonks-repo-frontend/stonks-frontend:latest"
+
+  # Step 3. Deploy to Cloud Run
+  - name: "gcr.io/google.com/cloudsdktool/cloud-sdk"
+    entrypoint: gcloud
+    args:
+      - run
+      - deploy
+      - stonks-frontend-deploy
+      - "--image=us-central1-docker.pkg.dev/rice-comp-539-spring-2022/stonks-repo-frontend/stonks-frontend:latest"
+      - "--platform=managed"
+      - "--region=us-central1"
+      - "--port=3000"
+      - "--memory=512Mi"
+      - "--cpu=1"
+      - "--max-instances=10"
+      - "--service-account=stonks-2025@rice-comp-539-spring-2022.iam.gserviceaccount.com"
+      - "--set-env-vars=NEXT_PUBLIC_BACKEND_URL=https://stonks-backend-deploy-904917579142.us-central1.run.app"
+      - "--set-env-vars=NODE_ENV=production"
+
+images:
+  - "us-central1-docker.pkg.dev/rice-comp-539-spring-2022/stonks-repo-frontend/stonks-frontend:latest"
+
+options:
+  logging: CLOUD_LOGGING_ONLY

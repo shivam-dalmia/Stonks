@@ -1,0 +1,51 @@
+steps:
+  # Step 1. Build Docker image from backend directory
+  - name: "gcr.io/cloud-builders/docker"
+    args:
+      - build
+      - "-t"
+      - "us-central1-docker.pkg.dev/rice-comp-539-spring-2022/stonks-repo-backend/stonks-backend:latest"
+      - "."
+    dir: "backend"
+
+  # Step 2. Push image to Artifact Registry
+  - name: "gcr.io/cloud-builders/docker"
+    args:
+      - push
+      - "us-central1-docker.pkg.dev/rice-comp-539-spring-2022/stonks-repo-backend/stonks-backend:latest"
+
+  # Step 3. Deploy to Cloud Run with env vars
+  - name: "gcr.io/google.com/cloudsdktool/cloud-sdk"
+    entrypoint: gcloud
+    args:
+      - run
+      - deploy
+      - stonks-backend-deploy
+      - "--image=us-central1-docker.pkg.dev/rice-comp-539-spring-2022/stonks-repo-backend/stonks-backend:latest"
+      - "--region=us-central1"
+      - "--platform=managed"
+      - "--port=8080"
+      - "--memory=512Mi"
+      - "--cpu=1"
+      - "--max-instances=10"
+      - "--service-account=stonks-2025@rice-comp-539-spring-2022.iam.gserviceaccount.com"
+
+      # Inject secrets from Secret Manager
+      - "--set-secrets=GOOGLE_CLIENT_ID=google_client_id:latest"
+      - "--set-secrets=GOOGLE_CLIENT_SECRET=google_client_secret:latest"
+      - "--set-secrets=SESSION_SECRET=session_secret:latest"
+      - "--set-secrets=SCOPES=scopes:latest"
+      - "--set-secrets=CLIENT_SECRETS_FILE=client_secrets_file:latest"
+      - "--set-secrets=ALPACA_API_KEY=alpaca_api_key:latest"
+      - "--set-secrets=ALPACA_SECRET_KEY=alpaca_secret_key:latest"
+
+      # Non-secret env vars
+      - "--set-env-vars=DB_TYPE=deploy"
+      - "--set-env-vars=PROJECT_ID=rice-comp-539-spring-2022"
+      - "--set-env-vars=INSTANCE_ID=stonks2025"
+
+images:
+  - "us-central1-docker.pkg.dev/rice-comp-539-spring-2022/stonks-repo-backend/stonks-backend:latest"
+
+options:
+  logging: CLOUD_LOGGING_ONLY

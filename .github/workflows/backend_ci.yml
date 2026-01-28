@@ -1,0 +1,66 @@
+name: backend-ci
+
+on:
+    push:
+        branches: ["**"]
+        paths:
+            - "backend/**"
+            - ".github/workflows/backend_ci.yml"
+    pull_request:
+        paths:
+            - "backend/**"
+            - ".github/workflows/backend_ci.yml"
+
+permissions:
+    contents: read
+
+jobs:
+    ci:
+        name: Lint and Test
+        runs-on: ubuntu-latest
+
+        services:
+            bigtable:
+                image: gcr.io/google.com/cloudsdktool/cloud-sdk:emulators
+                ports:
+                    - 8086:8086
+                options: >-
+                    --entrypoint /bin/bash gcr.io/google.com/cloudsdktool/cloud-sdk:emulators
+                    -c "gcloud beta emulators bigtable start --host-port=0.0.0.0:8086"
+
+        defaults:
+            run:
+                working-directory: backend
+
+        steps:
+            - uses: actions/checkout@v4
+
+            - uses: actions/setup-python@v5
+              with:
+                  python-version: "3.11"
+
+            - uses: actions/cache@v4
+              with:
+                  path: ~/.cache/pip
+                  key: ${{ runner.os }}-pip-${{ hashFiles('backend/requirements*.txt') }}
+
+            - name: Install dependencies
+              run: |
+                  python -m pip install --upgrade pip
+                  pip install -r requirements.txt
+            
+            - name: Install dev tools (linters)
+              run: |
+                  pip install ruff
+
+            - name: Lint
+              run: |
+                  ruff check .
+
+            - name: Run tests with Bigtable emulator
+              env:
+                  DB_TYPE: emulator
+                  PROJECT_ID: stonks-emulator
+                  INSTANCE_ID: stonks-instance
+                  BIGTABLE_EMULATOR_HOST: localhost:8086
+              run: pytest -q

@@ -1,0 +1,62 @@
+name: frontend-ci
+
+on:
+  push:
+    branches: [ "**" ]
+    paths:
+      - "stonks-frontend/**"
+      - ".github/workflows/frontend_ci.yml"
+
+  pull_request:
+    paths:
+      - "stonks-frontend/**"
+      - ".github/workflows/frontend_ci.yml"
+
+env:
+  NODE_VERSION: "20"
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: stonks-frontend
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: "npm"
+          cache-dependency-path: stonks-frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint --if-present
+
+      - name: Build
+        run: npm run build
+
+      - name: Start app in background
+        run: npm run start -- --port=3000 &
+        env:
+          NODE_ENV: production
+
+      - name: Install wait-on
+        run: npm install --save-dev wait-on
+
+      - name: Wait for app to be ready
+        run: npx wait-on http://localhost:3000
+
+      - name: Run Cypress tests
+        uses: cypress-io/github-action@v6
+        with:
+          working-directory: stonks-frontend
+          start: ""
+          wait-on: ""
+        env:
+          CYPRESS_BASE_URL: http://localhost:3000
